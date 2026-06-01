@@ -51,7 +51,7 @@ def match_peaks(detected, reference, tolerance_ms=150, fs=360):
 
 def benchmark_record(record, detectors_fn, methods=None):
     if methods is None:
-        methods = ["pan_tompkins", "hamilton", "engzee"]
+        methods = ["pan_tompkins", "hamilton", "engzee", "hybrid_swt_mwa"]
 
     sig = record["signal"]
     fs = record["fs"]
@@ -97,7 +97,7 @@ def format_result_table(all_results):
 
 def summarize_results(all_results, methods=None):
     if methods is None:
-        methods = ["pan_tompkins", "hamilton", "engzee"]
+        methods = ["pan_tompkins", "hamilton", "engzee", "hybrid_swt_mwa"]
 
     summary = {}
     for method in methods:
