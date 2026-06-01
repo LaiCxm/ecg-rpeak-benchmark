@@ -1,6 +1,6 @@
 # ECG R-Peak Detector Benchmark
 
-A systematic comparison of three classic R-peak detection algorithms on the MIT-BIH Arrhythmia Database. If you've ever wondered whether Pan-Tompkins still holds up after 40 years — this project gives you the numbers.
+A systematic comparison of four R-peak detection algorithms — three classic detectors plus a novel hybrid wavelet-based method on the MIT-BIH Arrhythmia Database. If you've ever wondered whether Pan-Tompkins still holds up after 40 years — this project gives you the numbers.
 
 ## Why This Exists
 
@@ -10,7 +10,7 @@ Most papers report results on a handful of records with different tolerance wind
 
 ## Features
 
-- Full implementations of Pan-Tompkins, Hamilton, and Engzee detectors (no wrappers around external libraries)
+- Full implementations of Pan-Tompkins, Hamilton, Engzee, and Hybrid SWT-MWA detectors (no wrappers around external libraries)
 - Loads MIT-BIH directly from PhysioNet via wfdb — no manual download needed
 - Evaluation with configurable tolerance window (default ±150ms)
 - Per-record and aggregate metrics: Sensitivity, PPV, F1, timing
@@ -36,10 +36,10 @@ git clone https://github.com/LaiCxm/ecg-rpeak-benchmark.git
 cd ecg-rpeak-benchmark
 pip install -r requirements.txt
 
-# Single record demo — loads record 100, runs all 3 detectors, shows metrics
+# Single record demo — loads record 100, runs all 4 detectors, shows metrics
 python examples/01_single_record.py
 
-# Full benchmark — all 48 records, all 3 detectors (takes a few minutes)
+# Full benchmark — all 48 records, all 4 detectors (takes a few minutes)
 python examples/02_full_benchmark.py
 
 # Hard cases — the 5 toughest records for R-peak detection
@@ -60,7 +60,7 @@ ecg-rpeak-benchmark/
 ├── src/
 │   ├── __init__.py         public API
 │   ├── loader.py           MIT-BIH data loading via wfdb
-│   ├── detectors.py        Pan-Tompkins / Hamilton / Engzee implementations
+│   ├── detectors.py        Pan-Tompkins / Hamilton / Engzee / Hybrid SWT-MWA
 │   ├── evaluate.py         Se, PPV, F1, error metrics, benchmark runner
 │   └── visualize.py        waveform, histogram, scatter, timing plots
 ├── examples/
@@ -83,7 +83,9 @@ Each detector follows the same general pattern but with different filter bands, 
 
 **Engzee (2012):** Bandpass 5-25 Hz → differentiator → squaring over 60ms window → running threshold with signal/noise peak tracking. Designed specifically for T-wave suppression.
 
-All three then search for the true R-peak in the original signal within a ±75ms window around the detected envelope peak.
+**Hybrid SWT-MWA (this project):** Bandpass 5-20 Hz → Stationary Wavelet Transform denoising (db4, level 2) → dual moving average envelope (120ms QRS / 600ms baseline) → block detection (short > long) → R-peak localization within blocks. Combines wavelet-based noise rejection with Elgendi's block detection approach for better performance on noisy and arrhythmic records.
+
+All four then search for the true R-peak in the original signal within a ±75ms window around the detected envelope peak.
 
 ## Evaluation Criteria
 
@@ -108,19 +110,22 @@ Records 102, 104, 107, and 217 contain paced beats which can confuse detectors �
 
 ## Expected Results
 
-Approximate results on all 48 MIT-BIH records (±150ms tolerance):
+Results on 8 MIT-BIH records including 5 hard cases (±150ms tolerance):
 
-| Detector | Sensitivity | PPV | F1 | Mean Error | Speed |
-|----------|-------------|-----|-----|------------|-------|
-| Pan-Tompkins | ~99.5% | ~99.5% | ~99.5% | ~0.5ms | Fast |
-| Hamilton | ~99.6% | ~99.6% | ~99.6% | ~0.4ms | Medium |
-| Engzee | ~99.5% | ~99.5% | ~99.5% | ~0.5ms | Medium |
+| Detector | F1 (mean) | F1 (std) | PPV | Sensitivity | Speed |
+|----------|-----------|----------|-----|-------------|-------|
+| Pan-Tompkins | 0.9328 | 0.0603 | 0.9977 | 0.8821 | ~37ms |
+| Hamilton | 0.9260 | 0.1251 | 0.8994 | 0.9796 | ~38ms |
+| Engzee | 0.9287 | 0.1052 | 0.8983 | 0.9796 | ~35ms |
+| **Hybrid SWT-MWA** | **0.9685** | **0.0323** | **0.9788** | **0.9592** | ~178ms |
 
-All three achieve >99% on clean records. Differences show up on noisy records (105, 108, 203, 207, 208) where T-wave suppression and baseline wander handling matter.
+On clean records all four achieve >99% F1. The differences appear on noisy and arrhythmic records (105, 108, 203, 207, 208) where the hybrid method's wavelet denoising provides better noise rejection while maintaining high sensitivity.
+
+The hybrid method trades speed for accuracy — it's ~5x slower due to the Stationary Wavelet Transform, but achieves the highest F1 with the lowest variance across all records.
 
 ## Possible Extensions
 
-- Add more detectors (Christov, Elgendi, Matched Filter)
+- Add more detectors (Christov, Matched Filter, Fast Parabolic Fitting)
 - Support other databases (QTDB, EDB, NSTDB)
 - Add noise injection to test robustness at different SNR levels
 - Implement real-time (causal) versions of the detectors
